@@ -696,7 +696,15 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
         installPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/Grok Usage Menu Bar.app"];
     }
     NSError *pauseError = nil;
-    [self.startup pause:&pauseError];
+    if (![self.startup pause:&pauseError]) {
+        self.checkingForUpdates = NO;
+        self.statusItem.menu = [self menuForCurrentState];
+        NSAlert *alert = [self alertWithTitle:@"Update paused"
+                                      message:pauseError.localizedDescription ?: @"Could not pause automatic startup before updating."];
+        [alert addButtonWithTitle:@"OK"];
+        [alert runModal];
+        return;
+    }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSError *error = nil;
         NSDictionary *result = GrokApplyGitPullAndRebuild(installPath, &error);
