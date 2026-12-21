@@ -60,6 +60,7 @@ Codex Computer Use is only needed if Codex must operate the download or open Cur
 
 ## Install from source
 
+Double-click **Install Grok Usage Menu Bar.command**. It builds the app, installs it in `~/Applications`, verifies the local code signature, and opens it.
 
 Or use the terminal:
 
@@ -102,6 +103,7 @@ The endpoint's camelCase and snake_case response shapes were independently verif
 
 ## Uninstall
 
+Turn off **Launch at Login & Keep Running** in the app menu, then quit the app and move `~/Applications/Grok Usage Menu Bar.app` to the Trash.
 
 ## Disclaimer
 

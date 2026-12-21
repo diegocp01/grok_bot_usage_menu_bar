@@ -486,6 +486,9 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
     if (httpResponse.statusCode < 200 || httpResponse.statusCode >= 300) {
         return [self errorState:[NSString stringWithFormat:@"Cursor returned HTTP %ld.", (long)httpResponse.statusCode]];
     }
+    if (GrokResponseIsSignInPage(httpResponse.MIMEType)) {
+        return [self errorState:@"Cursor login expired. Sign in to Cursor again."];
+    }
 
     NSError *parseError = nil;
     NSDictionary *state = GrokUsageStateFromData(responseData ?: NSData.data, NSDate.date, &parseError);

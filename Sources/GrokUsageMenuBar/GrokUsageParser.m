@@ -103,3 +103,7 @@ NSDictionary *GrokUsageStateFromData(NSData *data, NSDate *fetchedAt, NSError **
     }
     return state;
 }
+
+BOOL GrokResponseIsSignInPage(NSString *mimeType) {
+    return mimeType != nil && [mimeType caseInsensitiveCompare:@"text/html"] == NSOrderedSame;
+}

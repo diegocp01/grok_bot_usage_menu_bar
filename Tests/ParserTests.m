@@ -37,6 +37,10 @@ int main(void) {
         NSDictionary *remoteError = GrokUsageStateFromData(JSON(@"{\"error\":\"Invalid origin\"}"), fetched, &error);
         Assert(remoteError == nil && [error.localizedDescription isEqualToString:@"Invalid origin"], @"server error should be surfaced");
 
+        Assert(GrokResponseIsSignInPage(@"text/html"), @"an HTML response is an expired-login page");
+        Assert(!GrokResponseIsSignInPage(@"application/json"), @"a JSON response is not a sign-in page");
+        Assert(!GrokResponseIsSignInPage(nil), @"a missing content type is not a sign-in page");
+
         puts("Parser tests passed");
     }
     return 0;
