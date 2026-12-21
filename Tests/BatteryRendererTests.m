@@ -8,8 +8,21 @@ static void Assert(BOOL condition, NSString *message) {
     }
 }
 
+// Every image under test is 67 points wide. Retina displays render it at 2x, so average
+// the pixels covering each point to make coordinates mean the same thing on every display.
+static NSInteger PixelsPerPoint(NSBitmapImageRep *rep) {
+    return MAX(1, rep.pixelsWide / 67);
+}
+
 static CGFloat AlphaAt(NSBitmapImageRep *rep, NSInteger x, NSInteger y) {
-    return [[rep colorAtX:x y:y] alphaComponent];
+    NSInteger scale = PixelsPerPoint(rep);
+    CGFloat total = 0.0;
+    for (NSInteger dy = 0; dy < scale; dy++) {
+        for (NSInteger dx = 0; dx < scale; dx++) {
+            total += [[rep colorAtX:x * scale + dx y:y * scale + dy] alphaComponent];
+        }
+    }
+    return total / (scale * scale);
 }
 
 static NSBitmapImageRep *BitmapForImage(NSImage *image) {
@@ -118,13 +131,18 @@ int main(void) {
         NSBitmapImageRep *labelOverPaceRep = BitmapForImage(labelOverPace);
         NSBitmapImageRep *labelWithoutPaceRep = BitmapForImage(labelWithoutPace);
         BOOL foundLabelPixelAtMarker = NO;
-        for (NSInteger x = 40; x <= 45; x++) {
-            for (NSInteger y = 5; y <= 12; y++) {
-                CGFloat referenceAlpha = AlphaAt(labelWithoutPaceRep, x, y);
+        // Compare physical pixels: the 55% marker may show only through the part of an
+        // antialiased edge the glyph leaves uncovered, never through a solid glyph pixel.
+        NSInteger scale = PixelsPerPoint(labelOverPaceRep);
+        for (NSInteger x = 40 * scale; x < 46 * scale; x++) {
+            for (NSInteger y = 5 * scale; y < 13 * scale; y++) {
+                CGFloat referenceAlpha = [[labelWithoutPaceRep colorAtX:x y:y] alphaComponent];
                 if (referenceAlpha > 0.1) {
-                    Assert(fabs(AlphaAt(labelOverPaceRep, x, y) - referenceAlpha) < 0.12,
-                           @"pace marker does not change percentage glyph pixels");
-                    if (x == 42) {
+                    CGFloat change = [[labelOverPaceRep colorAtX:x y:y] alphaComponent] - referenceAlpha;
+                    CGFloat uncovered = 1.0 - referenceAlpha;
+                    Assert(change > -0.05 && change < 0.55 * uncovered * uncovered + 0.05,
+                           @"pace marker does not show through percentage glyph pixels");
+                    if (x / scale == 42) {
                         foundLabelPixelAtMarker = YES;
                     }
                 }

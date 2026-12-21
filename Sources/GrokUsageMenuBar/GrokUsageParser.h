@@ -8,4 +8,7 @@ FOUNDATION_EXPORT NSDictionary * _Nullable GrokUsageStateFromData(
     NSError **error
 );
 
+/// Cursor answers an expired login with HTTP 200 and an HTML sign-in page instead of a 401.
+FOUNDATION_EXPORT BOOL GrokResponseIsSignInPage(NSString * _Nullable mimeType);
+
 NS_ASSUME_NONNULL_END
