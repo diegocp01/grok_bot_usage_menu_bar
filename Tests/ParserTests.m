@@ -13,6 +13,43 @@ static NSData *JSON(NSString *string) {
     return [string dataUsingEncoding:NSUTF8StringEncoding];
 }
 
+static void WriteCache(NSString *directory, NSString *encodedKey, NSString *json) {
+    [JSON(json) writeToFile:[directory stringByAppendingPathComponent:[encodedKey stringByAppendingString:@".blob"]]
+                 atomically:YES];
+}
+
+static void TestGrokBotCache(void) {
+    NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    [NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:nil];
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:2000];
+    // base32 of sand.client.slice.client-meta.account-slot
+    NSString *slotKey = @"onqw4zbomnwgszlooqxhg3djmnss4y3mnfsw45bnnvsxiyjomfrwg33vnz2c243mn52a";
+    // base32 of sand.client.slice.account.google-oauth2%7Cuser_A.weekly-usage.cache
+    NSString *usageKey = @"onqw4zbomnwgszlooqxhg3djmnss4yldmnxxk3tufztw633hnrss233bov2gqmrfg5bxk43fojpucltxmvsww3dzfv2xgylhmuxggyldnbsq";
+    NSString *(^usage)(long, long) = ^(long resetMs, long expiresMs) {
+        return [NSString stringWithFormat:@"{\"schemaVersion\":3,\"value\":{\"kind\":\"present\",\"reading\":{\"usage\":{\"percentUsed\":7.5,\"nextResetMs\":%ld,\"hasNonZeroIncludedLimit\":true},\"readAtMs\":1500000},\"expiresAtMs\":%ld}}", resetMs, expiresMs];
+    };
+
+    Assert(GrokUsageStateFromGrokBotCache(directory, now) == nil, @"an empty cache has no reading");
+    WriteCache(directory, slotKey, @"{\"schemaVersion\":1,\"value\":\"google-oauth2|user_A\"}");
+    WriteCache(directory, usageKey, usage(3000000, 4000000));
+    NSDictionary *state = GrokUsageStateFromGrokBotCache(directory, now);
+    Assert([state[@"used_percent"] doubleValue] == 7.5 && [state[@"left_percent"] doubleValue] == 92.5, @"cached usage is read");
+    Assert([state[@"resets_at"] doubleValue] == 3000 && [state[@"fetched_at"] doubleValue] == 1500, @"cached times are in seconds");
+
+    WriteCache(directory, usageKey, usage(1900000, 4000000));
+    Assert(GrokUsageStateFromGrokBotCache(directory, now) == nil, @"a reading from before the reset is rejected");
+    WriteCache(directory, usageKey, usage(3000000, 1900000));
+    Assert(GrokUsageStateFromGrokBotCache(directory, now) == nil, @"an expired reading is rejected");
+    WriteCache(directory, usageKey, @"{\"schemaVersion\":4,\"value\":{}}");
+    Assert(GrokUsageStateFromGrokBotCache(directory, now) == nil, @"an unknown cache version is rejected");
+
+    WriteCache(directory, usageKey, usage(3000000, 4000000));
+    WriteCache(directory, slotKey, @"{\"schemaVersion\":1,\"value\":\"google-oauth2|user_B\"}");
+    Assert(GrokUsageStateFromGrokBotCache(directory, now) == nil, @"another account's reading is not shown");
+    [NSFileManager.defaultManager removeItemAtPath:directory error:nil];
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -40,6 +77,8 @@ int main(void) {
         Assert(GrokResponseIsSignInPage(@"text/html"), @"an HTML response is an expired-login page");
         Assert(!GrokResponseIsSignInPage(@"application/json"), @"a JSON response is not a sign-in page");
         Assert(!GrokResponseIsSignInPage(nil), @"a missing content type is not a sign-in page");
+
+        TestGrokBotCache();
 
         puts("Parser tests passed");
     }
