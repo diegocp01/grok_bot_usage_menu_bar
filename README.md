@@ -31,7 +31,7 @@ The marker follows the same contrast rule as the percentage. On a dark menu bar 
 ## Requirements
 
 - macOS 13 Ventura or newer
-- A valid Cursor sign-in saved on the Mac
+- A valid Cursor sign-in saved on the Mac, or the Grok Bot desktop app signed in
 - A Cursor account with a Grok Bot usage allowance
 
 Cursor does not have to remain installed if its local login is still present and valid. A new Mac—or a Mac whose login has expired—will need Cursor temporarily so the user can sign in again. Building from source also requires Apple's Xcode Command Line Tools.
@@ -88,7 +88,9 @@ The access token is held only in memory while making a read-only request to Curs
 
 Cursor does not publish a supported individual-plan usage API. This app uses the authenticated `get-sand-usage-status` endpoint currently used by Cursor's dashboard for the Grok Bot weekly meter. Because that endpoint is undocumented, Cursor may change it without notice.
 
-The app fails closed: if the local login or live response is unavailable, the menu bar shows `--:--` instead of presenting stale usage as current.
+If that live request fails, for example because the Cursor login expired, the app falls back to the weekly usage that the Grok Bot desktop app last saved in `~/Library/Application Support/Grok Bot/sand-client-persistence`. This needs no login. It reads only the active-account marker and that account's usage file, not chats or credentials. Grok Bot updates the file when you open its account menu or usage page, so the menu shows when the reading was taken. Readings older than 24 hours, or from before the last reset, are ignored.
+
+The app fails closed: if neither source has current usage, the menu bar shows `--:--` instead of presenting stale usage as current.
 
 ## Development
 

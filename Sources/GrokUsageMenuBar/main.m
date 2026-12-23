@@ -204,7 +204,10 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
         [self addDisabledItem:[NSString stringWithFormat:@"Countdown: %@", [self countdownText:state] ?: @"unknown"]
                         toMenu:menu];
         [self addDisabledItem:[NSString stringWithFormat:@"Updated: %@", [self updatedText:state]] toMenu:menu];
-        [self addDisabledItem:@"Source: Cursor Grok Bot weekly quota" toMenu:menu];
+        [self addDisabledItem:[@"Source: " stringByAppendingString:state[@"source"] ?: @"unknown"] toMenu:menu];
+        if ([state[@"saved_reading"] boolValue]) {
+            [self addDisabledItem:@"Open the account menu in Grok Bot to update" toMenu:menu];
+        }
     } else {
         [self addDisabledItem:@"Grok Bot usage: unavailable" toMenu:menu];
         [self addDisabledItem:[NSString stringWithFormat:@"Error: %@", state[@"error"] ?: @"Waiting for first refresh"]
@@ -380,7 +383,8 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
     }
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.timeStyle = NSDateFormatterMediumStyle;
-    formatter.dateStyle = NSDateFormatterNoStyle;
+    // A saved Grok Bot reading can be from yesterday.
+    formatter.dateStyle = [state[@"saved_reading"] boolValue] ? NSDateFormatterMediumStyle : NSDateFormatterNoStyle;
     return [formatter stringFromDate:[NSDate dateWithTimeIntervalSince1970:fetched.doubleValue]];
 }
 
@@ -434,6 +438,19 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
 }
 
 - (NSDictionary *)loadUsageState {
+    NSDictionary *live = [self loadLiveUsageState];
+    if ([live[@"ok"] boolValue]) return live;
+
+    // Cursor logins last about a day unless Cursor is running, so fall back to Grok Bot's own reading.
+    NSString *cache = [@"~/Library/Application Support/Grok Bot/sand-client-persistence" stringByExpandingTildeInPath];
+    NSDictionary *saved = GrokUsageStateFromGrokBotCache(cache, NSDate.date);
+    if (saved != nil) return saved;
+    if (![NSFileManager.defaultManager fileExistsAtPath:cache]) return live;
+    return [self errorState:[NSString stringWithFormat:@"%@ Or open the account menu in Grok Bot to update its usage.",
+                             live[@"error"]]];
+}
+
+- (NSDictionary *)loadLiveUsageState {
     NSError *authError = nil;
     NSDictionary *auth = [self cursorAuthentication:&authError];
     if (auth == nil) {
