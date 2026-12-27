@@ -88,7 +88,11 @@ The access token is held only in memory while making a read-only request to Curs
 
 Cursor does not publish a supported individual-plan usage API. This app uses the authenticated `get-sand-usage-status` endpoint currently used by Cursor's dashboard for the Grok Bot weekly meter. Because that endpoint is undocumented, Cursor may change it without notice.
 
-If that live request fails, for example because the Cursor login expired, the app falls back to the weekly usage that the Grok Bot desktop app last saved in `~/Library/Application Support/Grok Bot/sand-client-persistence`. This needs no login. It reads only the active-account marker and that account's usage file, not chats or credentials. Grok Bot updates the file when you open its account menu or usage page, so the menu shows when the reading was taken. A reading older than 24 hours is still shown, but marked with its age (for example `3d old`). A reading from before the last reset is ignored.
+If that live request fails, for example because the Cursor login expired, the app falls back to the weekly usage that the Grok Bot desktop app last saved in `~/Library/Application Support/Grok Bot/sand-client-persistence`. This needs no login. It reads only the active-account marker and that account's usage file, not chats or credentials. Grok Bot updates the file only when it starts, when you switch to its window, or when you open its account menu, so the menu shows when the reading was taken.
+
+To keep that reading current, the app starts Grok Bot in the background when the reading is over an hour old, waits a few seconds for a new one, and quits it again. It does this only while you are using the Mac, at most once an hour, and never when Cursor answered or Grok Bot is already open. If you switch to Grok Bot in the meantime, it stays open. **Refresh Now** does the same right away; if Grok Bot is already open, it brings it to the front instead. Turn off **Start Grok Bot Briefly to Update** in the menu to stop the automatic starts.
+
+A reading older than 24 hours is still shown, but marked with its age (for example `3d old`). A reading from before the last reset is ignored.
 
 The app fails closed: if neither source has usage for the current week, the menu bar shows `--:--`, and it never presents an old reading as current.
 

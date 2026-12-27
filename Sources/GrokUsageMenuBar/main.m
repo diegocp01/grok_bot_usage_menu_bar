@@ -6,6 +6,7 @@
 #import "BatteryRenderer.h"
 #import "GrokUsageParser.h"
 #import "GrokUpdater.h"
+#import "GrokBotRefresher.h"
 
 static NSString * const DisplayModeKey = @"displayMode";
 static NSString * const DisplayModePercent = @"percent";
@@ -18,6 +19,7 @@ static NSString * const MetricModeKey = @"metricMode";
 static NSString * const MetricModeLeft = @"left";
 static NSString * const MetricModeUsed = @"used";
 static NSString * const RefreshIntervalKey = @"refreshIntervalSeconds";
+static NSString * const AskGrokBotKey = @"askGrokBot";
 static NSString * const LaunchAtLoginPreferenceKey = @"launchAtLoginPreference";
 static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
 
@@ -27,6 +29,7 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
 @property(nonatomic, strong) NSTimer *displayTimer;
 @property(nonatomic, strong) NSDictionary *latestState;
 @property(nonatomic, strong) NSImage *grokIcon;
+@property(nonatomic, strong) GrokBotRefresher *grokBotRefresher;
 @property(nonatomic, copy) NSString *launchAtLoginError;
 @property(nonatomic, assign) BOOL checkingForUpdates;
 @end
@@ -42,6 +45,7 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
         TimeModeKey: TimeModeCountdown,
         MetricModeKey: MetricModeLeft,
         RefreshIntervalKey: @(DefaultRefreshIntervalSeconds),
+        AskGrokBotKey: @YES,
         LaunchAtLoginPreferenceKey: @YES
     }];
 
@@ -55,6 +59,11 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
     self.statusItem.button.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.systemFontSize
                                                                   weight:NSFontWeightSemibold];
     self.statusItem.menu = [self menuForCurrentState];
+
+    self.grokBotRefresher = [[GrokBotRefresher alloc] init];
+    self.grokBotRefresher.cacheDirectory = [self grokBotCacheDirectory];
+    __weak typeof(self) weakSelf = self;
+    self.grokBotRefresher.onNewReading = ^{ [weakSelf refresh]; };
 
     [self refresh];
     [self schedulePollTimer];
@@ -210,7 +219,9 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
                                    [self ageText:state]] toMenu:menu];
         }
         if ([state[@"saved_reading"] boolValue]) {
-            [self addDisabledItem:@"Open the account menu in Grok Bot to update" toMenu:menu];
+            [self addDisabledItem:self.grokBotRefresher.refreshing ? @"Getting a new number from Grok Bot…"
+                                                                   : @"Refresh Now gets a new number from Grok Bot"
+                            toMenu:menu];
         }
     } else {
         [self addDisabledItem:@"Grok Bot usage: unavailable" toMenu:menu];
@@ -244,6 +255,8 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
 
     [menu addItem:NSMenuItem.separatorItem];
     [self addRefreshIntervalSubmenu:menu];
+    [self addChoice:@"Start Grok Bot Briefly to Update" selector:@selector(toggleAskGrokBot)
+             active:[NSUserDefaults.standardUserDefaults boolForKey:AskGrokBotKey] menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
     [self addChoice:@"Launch at Login & Keep Running" selector:@selector(toggleLaunchAtLogin)
              active:[self launchAtLoginEnabled] menu:menu];
@@ -256,7 +269,7 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
     [menu addItem:dashboard];
 
     NSMenuItem *refresh = [[NSMenuItem alloc] initWithTitle:@"Refresh Now"
-                                                     action:@selector(refresh)
+                                                     action:@selector(refreshNow)
                                               keyEquivalent:@"r"];
     refresh.target = self;
     [menu addItem:refresh];
@@ -447,10 +460,30 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
         NSDictionary *state = [self loadUsageState];
         dispatch_async(dispatch_get_main_queue(), ^{
             self.latestState = state;
+            if ([NSUserDefaults.standardUserDefaults boolForKey:AskGrokBotKey]) {
+                [self.grokBotRefresher refreshIfNeeded:state];
+            }
             [self updateStatusItem];
             self.statusItem.menu = [self menuForCurrentState];
         });
     });
+}
+
+- (void)refreshNow {
+    // Cursor's answer is already live; anything else needs Grok Bot to save a new reading.
+    BOOL live = [self.latestState[@"ok"] boolValue] && ![self.latestState[@"saved_reading"] boolValue];
+    if (!live) [self.grokBotRefresher refreshNow];
+    [self refresh];
+}
+
+- (void)toggleAskGrokBot {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setBool:![defaults boolForKey:AskGrokBotKey] forKey:AskGrokBotKey];
+    [self refresh];
+}
+
+- (NSString *)grokBotCacheDirectory {
+    return [@"~/Library/Application Support/Grok Bot/sand-client-persistence" stringByExpandingTildeInPath];
 }
 
 - (NSDictionary *)loadUsageState {
@@ -458,11 +491,11 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
     if ([live[@"ok"] boolValue]) return live;
 
     // Cursor logins last about a day unless Cursor is running, so fall back to Grok Bot's own reading.
-    NSString *cache = [@"~/Library/Application Support/Grok Bot/sand-client-persistence" stringByExpandingTildeInPath];
+    NSString *cache = [self grokBotCacheDirectory];
     NSDictionary *saved = GrokUsageStateFromGrokBotCache(cache, NSDate.date);
     if (saved != nil) return saved;
     if (![NSFileManager.defaultManager fileExistsAtPath:cache]) return live;
-    return [self errorState:[NSString stringWithFormat:@"%@ Or open the account menu in Grok Bot to update its usage.",
+    return [self errorState:[NSString stringWithFormat:@"%@ Or choose Refresh Now to get a new number from Grok Bot.",
                              live[@"error"]]];
 }
 

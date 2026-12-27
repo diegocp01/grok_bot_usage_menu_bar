@@ -12,7 +12,7 @@ FOUNDATION_EXPORT NSDictionary * _Nullable GrokUsageStateFromData(
 FOUNDATION_EXPORT BOOL GrokResponseIsSignInPage(NSString * _Nullable mimeType);
 
 /// Reads the weekly usage that the Grok Bot desktop app last saved for its active account.
-/// Needs no login. Grok Bot only rewrites it when its account menu or usage page is opened, so
+/// Needs no login. Grok Bot only rewrites it when it starts, its window is focused or its account menu is opened, so
 /// "stale" is set once Grok Bot itself would treat the reading as expired. Returns nil after the reset.
 FOUNDATION_EXPORT NSDictionary * _Nullable GrokUsageStateFromGrokBotCache(NSString *directory, NSDate *now);
 
