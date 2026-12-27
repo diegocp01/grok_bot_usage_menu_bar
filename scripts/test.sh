@@ -27,4 +27,15 @@ env CLANG_MODULE_CACHE_PATH="$ROOT_DIR/.build/module-cache" \
 
 "$TEST_DIR/BatteryRendererTests"
 
+env CLANG_MODULE_CACHE_PATH="$ROOT_DIR/.build/module-cache" \
+  clang \
+  "$ROOT_DIR/Tests/RefresherTests.m" \
+  "$ROOT_DIR/Sources/GrokUsageMenuBar/GrokUsageParser.m" \
+  -I "$ROOT_DIR/Sources/GrokUsageMenuBar" \
+  -fobjc-arc \
+  -framework Cocoa \
+  -o "$TEST_DIR/RefresherTests"
+
+"$TEST_DIR/RefresherTests"
+
 "$ROOT_DIR/scripts/test-updater.sh"
