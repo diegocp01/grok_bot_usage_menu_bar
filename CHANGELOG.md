@@ -11,3 +11,4 @@ All notable changes to this project will be documented here.
 - Add Check for Updates with confirmation, rebuild, and restart from GitHub `main`.
 - Read the existing Cursor sign-in locally and fail closed on unavailable data.
 - Fall back to the Grok Bot app's last saved usage when the Cursor login has expired.
+- Read the file format Grok Bot 1.15 saves usage in, and show an old reading marked with its age instead of `--:--`.

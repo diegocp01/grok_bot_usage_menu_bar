@@ -88,9 +88,9 @@ The access token is held only in memory while making a read-only request to Curs
 
 Cursor does not publish a supported individual-plan usage API. This app uses the authenticated `get-sand-usage-status` endpoint currently used by Cursor's dashboard for the Grok Bot weekly meter. Because that endpoint is undocumented, Cursor may change it without notice.
 
-If that live request fails, for example because the Cursor login expired, the app falls back to the weekly usage that the Grok Bot desktop app last saved in `~/Library/Application Support/Grok Bot/sand-client-persistence`. This needs no login. It reads only the active-account marker and that account's usage file, not chats or credentials. Grok Bot updates the file when you open its account menu or usage page, so the menu shows when the reading was taken. Readings older than 24 hours, or from before the last reset, are ignored.
+If that live request fails, for example because the Cursor login expired, the app falls back to the weekly usage that the Grok Bot desktop app last saved in `~/Library/Application Support/Grok Bot/sand-client-persistence`. This needs no login. It reads only the active-account marker and that account's usage file, not chats or credentials. Grok Bot updates the file when you open its account menu or usage page, so the menu shows when the reading was taken. A reading older than 24 hours is still shown, but marked with its age (for example `3d old`). A reading from before the last reset is ignored.
 
-The app fails closed: if neither source has current usage, the menu bar shows `--:--` instead of presenting stale usage as current.
+The app fails closed: if neither source has usage for the current week, the menu bar shows `--:--`, and it never presents an old reading as current.
 
 ## Development
 

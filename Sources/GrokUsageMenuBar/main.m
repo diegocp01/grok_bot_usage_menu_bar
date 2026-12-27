@@ -205,6 +205,10 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
                         toMenu:menu];
         [self addDisabledItem:[NSString stringWithFormat:@"Updated: %@", [self updatedText:state]] toMenu:menu];
         [self addDisabledItem:[@"Source: " stringByAppendingString:state[@"source"] ?: @"unknown"] toMenu:menu];
+        if ([state[@"stale"] boolValue]) {
+            [self addDisabledItem:[NSString stringWithFormat:@"Old reading (%@): usage may be higher now",
+                                   [self ageText:state]] toMenu:menu];
+        }
         if ([state[@"saved_reading"] boolValue]) {
             [self addDisabledItem:@"Open the account menu in Grok Bot to update" toMenu:menu];
         }
@@ -341,6 +345,14 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
             ? [NSString stringWithFormat:@" %.0f%%%@", metric, suffix]
             : [NSString stringWithFormat:@" %@ | %.0f%%%@", time, metric, suffix];
     }
+
+    // An old reading always says so, even with the time hidden.
+    if ([state[@"stale"] boolValue]) {
+        NSString *title = self.statusItem.button.title;
+        self.statusItem.button.imagePosition = NSImageLeft;
+        self.statusItem.button.title = [NSString stringWithFormat:title.length > 0 ? @"%@ · %@" : @"%@ %@",
+                                        title, [self ageText:state]];
+    }
 }
 
 - (NSString *)countdownText:(NSDictionary *)state {
@@ -374,6 +386,10 @@ static NSTimeInterval const DefaultRefreshIntervalSeconds = 60.0;
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.dateFormat = @"EEE, MMM d 'at' h:mm a";
     return [formatter stringFromDate:[NSDate dateWithTimeIntervalSince1970:reset.doubleValue]];
+}
+
+- (NSString *)ageText:(NSDictionary *)state {
+    return GrokReadingAgeText([state[@"fetched_at"] doubleValue], NSDate.date.timeIntervalSince1970);
 }
 
 - (NSString *)updatedText:(NSDictionary *)state {
